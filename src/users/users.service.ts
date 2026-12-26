@@ -82,11 +82,18 @@ export class UsersService {
   }
 
   async deleteUser(id: number) {
-    const [res] = await this.pool().execute<OkPacket>(
-      'DELETE FROM users WHERE id = ?',
-      [id],
-    );
-    return res.affectedRows > 0;
+    try {
+      const [res] = await this.pool().execute<OkPacket>(
+        'DELETE FROM users WHERE id = ?',
+        [id],
+      );
+      return res.affectedRows > 0;
+    } catch (err: any) {
+      if (err?.code === 'ER_ROW_IS_REFERENCED_2') {
+        throw new ConflictException('This user still has rooms or rentals. Remove or reassign them first.');
+      }
+      throw err;
+    }
   }
 
   async setRefreshToken(id: number, refreshToken: string | null) {

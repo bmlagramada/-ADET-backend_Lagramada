@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { RowDataPacket, OkPacket } from 'mysql2';
 import * as bcrypt from 'bcryptjs';
@@ -14,7 +14,7 @@ export class RoomService {
       'INSERT INTO room (room_code, room_status, id) VALUES (?, ?, ?)',
       [room_code, room_status, id],
     );
-    return { id: result.insertId, room_code, room_status };
+    return { room_id: result.insertId, room_code, room_status, id };
   }
 
   async findByroom(room_code: string) {
@@ -27,7 +27,7 @@ export class RoomService {
 
   async findById(id: number) {
     const [rows] = await this.pool().execute<RowDataPacket[]>(
-      'SELECT id, room_code, room_status FROM room WHERE id = ?',
+      'SELECT room_id, room_code, room_status, id, created_at FROM room WHERE room_id = ?',
       [id],
     );
     return rows[0];
@@ -35,12 +35,12 @@ export class RoomService {
 
   async getAll() {
     const [rows] = await this.pool().execute<RowDataPacket[]>(
-      'SELECT id, room_code, room_status FROM room',
+      'SELECT room_id, room_code, room_status, id, created_at FROM room',
     );
     return rows;
   }
 
-  async updateRoom(id: number, partial: { room_code?: string; room_status?: string }) {
+  async updateRoom(id: number, partial: { room_code?: string; room_status?: string; id?: number }) {
     const fields: string[] = [];
     const values: any[] = [];
     if (partial.room_code) {
@@ -51,16 +51,27 @@ export class RoomService {
       fields.push('room_status = ?');
       values.push(partial.room_status);
     }
+    if (partial.id) {
+      fields.push('id = ?');
+      values.push(partial.id);
+    }
     if (fields.length === 0) return await this.findById(id);
     values.push(id);
-    const sql = `UPDATE room SET ${fields.join(', ')} WHERE id = ?`;
+    const sql = `UPDATE room SET ${fields.join(', ')} WHERE room_id = ?`;
     await this.pool().execute(sql, values);
     return await this.findById(id);
   }
 
   async deleteRoom(id: number) {
-    const [res] = await this.pool().execute<OkPacket>('DELETE FROM room WHERE id = ?', [id]);
-    return res.affectedRows > 0;
+    try {
+      const [res] = await this.pool().execute<OkPacket>('DELETE FROM room WHERE room_id = ?', [id]);
+      return res.affectedRows > 0;
+    } catch (err: any) {
+      if (err?.code === 'ER_ROW_IS_REFERENCED_2') {
+        throw new ConflictException('This room still has a rental. Delete the rental first.');
+      }
+      throw err;
+    }
   }
 
   async setRefreshToken(id: number, refreshToken: string | null) {

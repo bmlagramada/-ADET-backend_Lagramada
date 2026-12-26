@@ -22,8 +22,8 @@ export class RentController {
 
   // Create rental (open - for demo)
   @Post()
-  async create(@Body() body: { room_id: string, rate: number, id: number }) {
-    return this.rentalService.createRental(body.room_id, body.rate, body.id);
+  async create(@Body() body: { room_id: string, rate: number, id: number, due_date?: string | null }) {
+    return this.rentalService.createRental(body.room_id, body.rate, body.id, body.due_date);
   }
 
   // Update rental (protected)

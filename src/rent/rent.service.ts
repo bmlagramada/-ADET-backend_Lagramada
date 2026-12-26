@@ -9,17 +9,17 @@ export class RentService {
 
   private pool = () => this.db.getPool();
 
-  async createRental(room_id: string, rate: number, id: number) {
+  async createRental(room_id: string, rate: number, id: number, due_date: string | null = null) {
     const [result] = await this.pool().execute<OkPacket>(
-      'INSERT INTO rental (room_id, rate, id) VALUES (?, ?, ?)',
-      [room_id, rate, id],
+      'INSERT INTO rent (room_id, rate, id, due_date) VALUES (?, ?, ?, ?)',
+      [room_id, rate, id, due_date],
     );
-    return { id: result.insertId, room_id, rate };
+    return { rental_id: result.insertId, room_id, rate, id, due_date };
   }
 
   async findByRoomId(room_id: string) {
     const [rows] = await this.pool().execute<RowDataPacket[]>(
-      'SELECT id, room_id, rate FROM rental WHERE room_id = ?',
+      'SELECT rental_id, room_id, rate, id, due_date, created_at FROM rent WHERE room_id = ?',
       [room_id],
     );
     return rows[0];
@@ -27,7 +27,7 @@ export class RentService {
 
   async findById(id: number) {
     const [rows] = await this.pool().execute<RowDataPacket[]>(
-      'SELECT id, room_id, rate FROM rental WHERE id = ?',
+      'SELECT rental_id, room_id, rate, id, due_date, created_at FROM rent WHERE rental_id = ?',
       [id],
     );
     return rows[0];
@@ -35,12 +35,12 @@ export class RentService {
 
   async getAll() {
     const [rows] = await this.pool().execute<RowDataPacket[]>(
-      'SELECT id, room_id, rate FROM rental',
+      'SELECT rental_id, room_id, rate, id, due_date, created_at FROM rent',
     );
     return rows;
   }
 
-  async updateRental(id: number, partial: { room_id?: string; rate?: number }) {
+  async updateRental(id: number, partial: { room_id?: string; rate?: number; id?: number; due_date?: string | null }) {
     const fields: string[] = [];
     const values: any[] = [];
     if (partial.room_id) {
@@ -51,15 +51,24 @@ export class RentService {
       fields.push('rate = ?');
       values.push(partial.rate);
     }
+    if (partial.id) {
+      fields.push('id = ?');
+      values.push(partial.id);
+    }
+    // null clears the due date; leaving it out keeps the saved one
+    if (partial.due_date !== undefined) {
+      fields.push('due_date = ?');
+      values.push(partial.due_date);
+    }
     if (fields.length === 0) return await this.findById(id);
     values.push(id);
-    const sql = `UPDATE rental SET ${fields.join(', ')} WHERE id = ?`;
+    const sql = `UPDATE rent SET ${fields.join(', ')} WHERE rental_id = ?`;
     await this.pool().execute(sql, values);
     return await this.findById(id);
   }
 
   async deleteRental(id: number) {
-    const [res] = await this.pool().execute<OkPacket>('DELETE FROM rental WHERE id = ?', [id]);
+    const [res] = await this.pool().execute<OkPacket>('DELETE FROM rent WHERE rental_id = ?', [id]);
     return res.affectedRows > 0;
   }
 
