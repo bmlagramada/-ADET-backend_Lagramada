@@ -4,13 +4,14 @@
  import { DatabaseModule } from './database/database.module';
 import { RoomModule } from './room/room.module';
 import { RentModule } from './rent/rent.module';
+import { ElectricityModule } from './electricity/electricity.module';
 
 // @Module({
 //    imports: [DatabaseModule, UsersModule, AuthModule, RentalModule],
 // })
 
 @Module({
-   imports: [DatabaseModule, UsersModule, AuthModule, RoomModule, RentModule],
+   imports: [DatabaseModule, UsersModule, AuthModule, RoomModule, RentModule, ElectricityModule],
 })
 
 export class AppModule {}

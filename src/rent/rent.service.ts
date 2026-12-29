@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { RowDataPacket, OkPacket } from 'mysql2';
 import * as bcrypt from 'bcryptjs';
@@ -68,8 +68,15 @@ export class RentService {
   }
 
   async deleteRental(id: number) {
-    const [res] = await this.pool().execute<OkPacket>('DELETE FROM rent WHERE rental_id = ?', [id]);
-    return res.affectedRows > 0;
+    try {
+      const [res] = await this.pool().execute<OkPacket>('DELETE FROM rent WHERE rental_id = ?', [id]);
+      return res.affectedRows > 0;
+    } catch (err: any) {
+      if (err?.code === 'ER_ROW_IS_REFERENCED_2') {
+        throw new ConflictException('This rental still has electricity bills. Delete those bills first.');
+      }
+      throw err;
+    }
   }
 
   async setRefreshToken(id: number, refreshToken: string | null) {
